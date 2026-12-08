@@ -1,0 +1,35 @@
+name: Build and Tag Dist for jsDelivr
+
+on:
+  push:
+    tags:
+      - 'v*-custom'
+
+permissions:
+  contents: write
+
+jobs:
+  build-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+      - run: ./script/build
+
+      - name: Commit dist and push dist tag
+        run: |
+          DIST_TAG="${GITHUB_REF_NAME%-custom}-dist"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add -f dist/
+          git commit -m "Build dist for ${GITHUB_REF_NAME}"
+          git tag -f "${DIST_TAG}"
+          git push origin "refs/tags/${DIST_TAG}" --force
+
+
