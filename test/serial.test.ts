@@ -16,6 +16,47 @@ const silentLogger = { log() {}, error() {}, debug() {} };
 
 const newClient = () => new ImprovSerial(fakePort, silentLogger);
 
+describe("ImprovSerial stream parser", () => {
+  it("accepts a 21-byte response whose payload length is a line feed", async () => {
+    const packet = [
+      10,
+      ..."IMPROV".split("").map((char) => char.charCodeAt(0)),
+      1,
+      4,
+      10,
+      5,
+      8,
+      7,
+      ..."clockip".split("").map((char) => char.charCodeAt(0)),
+    ];
+    packet.push(packet.slice(1).reduce((sum, byte) => sum + byte, 0) & 0xff);
+
+    const client: any = newClient();
+    client.port = {
+      readable: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(packet));
+          controller.close();
+        },
+      }),
+      writable: {},
+    };
+
+    let result: string[] | undefined;
+    client._rpcFeedback = {
+      command: ImprovSerialRPCCommand.HOSTNAME,
+      resolve: (data: string[]) => {
+        result = data;
+      },
+      reject: () => {},
+    };
+
+    await client._processInput();
+
+    expect(result).toEqual(["clockip"]);
+  });
+});
+
 /**
  * Fake the wire so a single-response command resolves `result` shortly after it
  * is sent, mimicking a device that answers. `onSend` runs on every send, so a

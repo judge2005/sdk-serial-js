@@ -694,7 +694,11 @@ export class ImprovSerial extends EventTarget {
             continue;
           }
 
-          if (byte === 10) {
+          // 0x0A is also valid in an Improv header, such as a 10-byte payload length.
+          if (
+            byte === 10 &&
+            String.fromCharCode(...line.slice(0, 6)) !== "IMPROV"
+          ) {
             line = [];
             continue;
           }
